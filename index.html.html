@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Routine">
+<title>Daily Routine</title>
+<style>
+  :root {
+    --bg: #14171C;
+    --surface: #1C2029;
+    --surface-2: #232831;
+    --border: #2C313B;
+    --text: #EDEDE7;
+    --text-muted: #8A8F98;
+    --amber: #C89B3C;
+    --amber-bg: rgba(200,155,60,0.15);
+    --blue: #5C8AA6;
+    --blue-bg: rgba(92,138,166,0.15);
+    --green: #7FA66B;
+    --green-bg: rgba(127,166,107,0.15);
+    --pink: #B76E79;
+    --pink-bg: rgba(183,110,121,0.15);
+    --purple: #9E8BC0;
+    --purple-bg: rgba(158,139,192,0.15);
+    --gray: #8A8F98;
+    --gray-bg: rgba(138,143,152,0.12);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: env(safe-area-inset-top, 24px) 16px 40px;
+  }
+  .wrap { max-width: 480px; margin: 0 auto; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; margin: 16px 0 20px; }
+  .date { font-size: 20px; font-weight: 600; }
+  .subline { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+  .streak {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--amber-bg); color: var(--amber);
+    padding: 8px 14px; border-radius: 10px; font-weight: 600; font-size: 14px;
+    white-space: nowrap;
+  }
+  .dots { display: flex; gap: 6px; margin-bottom: 24px; }
+  .dot { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); }
+  .dot.today { border: 2px solid var(--amber); }
+  .dot.full { background: var(--green); border-color: var(--green); }
+  .dot.partial { background: var(--pink); border-color: var(--pink); }
+  .block {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 4px; border-bottom: 1px solid var(--border);
+    cursor: pointer; user-select: none;
+  }
+  .block.done { opacity: 0.5; }
+  .check {
+    width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+    border: 1.5px solid var(--text-muted);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .block.done .check { background: var(--green); border-color: var(--green); }
+  .check svg { display: none; width: 14px; height: 14px; }
+  .block.done .check svg { display: block; }
+  .time { width: 74px; flex-shrink: 0; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-muted); }
+  .label { flex: 1; font-size: 15px; }
+  .block.done .label { text-decoration: line-through; }
+  .tag { font-size: 11px; padding: 3px 9px; border-radius: 6px; flex-shrink: 0; font-weight: 500; }
+  .tag.anchor { background: var(--amber-bg); color: var(--amber); }
+  .tag.work { background: var(--blue-bg); color: var(--blue); }
+  .tag.meal { background: var(--green-bg); color: var(--green); }
+  .tag.relationship { background: var(--pink-bg); color: var(--pink); }
+  .tag.buffer { background: var(--gray-bg); color: var(--gray); }
+  .tag.personal { background: var(--purple-bg); color: var(--purple); }
+  .footnote { font-size: 12px; color: var(--text-muted); margin-top: 20px; line-height: 1.5; }
+  .install-hint {
+    margin-top: 28px; padding: 12px 14px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 10px;
+    font-size: 12px; color: var(--text-muted); line-height: 1.5;
+  }
+  .tag.health { background: rgba(31,158,117,0.15); color: #3FBF8E; }
+  .section-label { font-size: 13px; font-weight: 600; color: var(--text-muted); margin: 28px 0 8px; text-transform: uppercase; letter-spacing: 0.04em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <div class="date" id="dateLabel"></div>
+      <div class="subline" id="subLabel"></div>
+    </div>
+    <div class="streak">🔥 <span id="streakCount">0</span></div>
+  </div>
+  <div class="dots" id="dots"></div>
+  <div id="blocks"></div>
+  <div class="section-label">Daily rules</div>
+  <div id="rules"></div>
+  <div class="footnote">Buffer blocks are optional and don't count toward your daily score — use them for business fires without breaking your streak.</div>
+  <div class="install-hint">Tip: open this file in Safari (iPhone) or Chrome (Android), then use "Add to Home Screen" so it opens like an app and keeps your data saved on this device.</div>
+</div>
+
+<script>
+const CATEGORY_LABEL = {
+  anchor: 'Anchor', work: 'Work', meal: 'Meal',
+  relationship: 'Together', buffer: 'Buffer', personal: 'Personal', health: 'Health'
+};
+
+const RULES = [
+  {id:'rule_read', label:'Read 10 pages'},
+  {id:'rule_social', label:'Social media capped at 20 minutes'},
+  {id:'rule_water', label:'2L of water'},
+  {id:'rule_fruit', label:'1 piece of fruit'}
+];
+
+function pad(n){ return n < 10 ? '0'+n : ''+n; }
+function dateStr(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+
+function getSchedule(dow){
+  const isWeekend = dow === 0 || dow === 6;
+  if(!isWeekend){
+    return [
+      {id:'wake', time:'6:00', label:'Wake up — same time, no snooze', category:'anchor'},
+      {id:'breakfast', time:'6:00–6:30', label:'Breakfast + 0.5L water + ginseng tea', category:'meal'},
+      {id:'gym', time:'6:30–8:30', label:'Gym session', category:'health'},
+      {id:'coffee', time:'8:30–8:40', label:'Coffee', category:'meal'},
+      {id:'checker1', time:'8:40–9:00', label:'Project checker (20 min)', category:'work'},
+      {id:'work1', time:'9:00–10:00', label:'Business work', category:'work'},
+      {id:'work2', time:'10:00–12:00', label:'Business work — Everyday AI + My First Million', category:'work'},
+      {id:'lunch', time:'12:00–13:00', label:'Lunch', category:'meal'},
+      {id:'work3', time:'13:00–16:00', label:'Business work', category:'work'},
+      {id:'buffer1', time:'16:00–16:30', label:'Buffer — business fires', category:'buffer', optional:true},
+      {id:'deepwork', time:'16:30–19:00', label:'Deep work block', category:'work'},
+      {id:'dinner', time:'19:00–20:00', label: dow===3 ? 'Dinner + meal prep for rest of week' : 'Dinner (prepped)', category: dow===3 ? 'personal' : 'meal'},
+      {id:'partner', time:'20:00–21:00', label:'Girlfriend time — check in, phone away', category:'relationship'},
+      {id:'winddown', time:'21:00–22:10', label:'Wind down, set up tomorrow', category:'personal'},
+      {id:'checker2', time:'22:10–22:30', label:'Project checker (20 min)', category:'work'},
+      {id:'sleep', time:'22:30', label:'Sleep — lights out', category:'anchor'}
+    ];
+  }
+  return [
+    {id:'wake', time:'6:30', label:'Wake — same time, weekends too', category:'anchor'},
+    {id:'breakfast', time:'7:00–8:00', label:'Slow breakfast', category:'meal'},
+    {id:'buffer1', time:'8:00–9:00', label:'Buffer — check business, nothing more', category:'buffer', optional:true},
+    {id:'partner1', time:'9:00–13:00', label:'Girlfriend time — morning block', category:'relationship'},
+    {id:'lunch', time:'13:00–14:00', label:'Lunch', category:'meal'},
+    {id:'partner2', time:'14:00–18:00', label:'Girlfriend time — afternoon block', category:'relationship'},
+    {id:'dinner', time:'18:00–19:00', label: dow===0 ? 'Dinner + meal prep for the week' : 'Dinner', category: dow===0 ? 'personal' : 'meal'},
+    {id:'free', time:'19:00–22:00', label:'Free / together time', category:'personal'},
+    {id:'sleep', time:'22:30', label:'Sleep — lights out', category:'anchor'}
+  ];
+}
+
+function loadTracker(){
+  try {
+    const raw = localStorage.getItem('routineTracker');
+    return raw ? JSON.parse(raw) : { days: {} };
+  } catch(e) { return { days: {} }; }
+}
+function saveTracker(t){
+  try { localStorage.setItem('routineTracker', JSON.stringify(t)); } catch(e) {}
+}
+
+const today = new Date();
+const ds = dateStr(today);
+const dow = today.getDay();
+const schedule = getSchedule(dow);
+const core = schedule.filter(b => !b.optional).concat(RULES);
+
+let tracker = loadTracker();
+let checked = (tracker.days[ds] && tracker.days[ds].blockStates) || {};
+
+function computeCompletion(state){
+  return core.length ? core.filter(b => state[b.id]).length / core.length : 0;
+}
+
+function toggle(id){
+  checked = Object.assign({}, checked, { [id]: !checked[id] });
+  const completion = computeCompletion(checked);
+  tracker.days[ds] = { blockStates: checked, completion };
+  saveTracker(tracker);
+  render();
+}
+
+function computeStreak(completionToday){
+  let streak = 0;
+  let d = new Date(today);
+  let first = true;
+  while(true){
+    const dss = dateStr(d);
+    const entry = tracker.days[dss] || (dss === ds ? { completion: completionToday } : null);
+    if(!entry || entry.completion < 0.8){
+      if(first){ first = false; d.setDate(d.getDate()-1); continue; }
+      break;
+    }
+    streak++; first = false;
+    d.setDate(d.getDate()-1);
+    if(streak > 365) break;
+  }
+  return streak;
+}
+
+const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+function render(){
+  const completion = computeCompletion(checked);
+  document.getElementById('dateLabel').textContent = dayNames[dow] + ', ' + monthNames[today.getMonth()] + ' ' + today.getDate();
+  document.getElementById('subLabel').textContent = Math.round(completion*100) + "% of today's core blocks done";
+  document.getElementById('streakCount').textContent = computeStreak(completion) + ' day' + (computeStreak(completion) === 1 ? '' : 's');
+
+  const dotsEl = document.getElementById('dots');
+  dotsEl.innerHTML = '';
+  for(let i = 6; i >= 0; i--){
+    const dd = new Date(today); dd.setDate(dd.getDate() - i);
+    const dss = dateStr(dd);
+    const ent = dss === ds ? { completion } : tracker.days[dss];
+    const dot = document.createElement('div');
+    dot.className = 'dot' + (dss === ds ? ' today' : '') + (ent ? (ent.completion >= 0.8 ? ' full' : ent.completion > 0 ? ' partial' : '') : '');
+    dotsEl.appendChild(dot);
+  }
+
+  const blocksEl = document.getElementById('blocks');
+  blocksEl.innerHTML = '';
+  schedule.forEach(b => {
+    const isChecked = !!checked[b.id];
+    const row = document.createElement('div');
+    row.className = 'block' + (isChecked ? ' done' : '');
+    row.onclick = () => toggle(b.id);
+    row.innerHTML = `
+      <div class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#14171C" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></div>
+      <div class="time">${b.time}</div>
+      <div class="label">${b.label}</div>
+      <div class="tag ${b.category}">${CATEGORY_LABEL[b.category]}</div>
+    `;
+    blocksEl.appendChild(row);
+  });
+
+  const rulesEl = document.getElementById('rules');
+  rulesEl.innerHTML = '';
+  RULES.forEach(r => {
+    const isChecked = !!checked[r.id];
+    const row = document.createElement('div');
+    row.className = 'block' + (isChecked ? ' done' : '');
+    row.onclick = () => toggle(r.id);
+    row.innerHTML = `
+      <div class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#14171C" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></div>
+      <div class="label">${r.label}</div>
+    `;
+    rulesEl.appendChild(row);
+  });
+}
+
+render();
+</script>
+</body>
+</html>
